@@ -5,7 +5,7 @@
     <title>Large File Download</title>
     <style>
         :root {
-            --foreground: #fff;
+            --foreground: #000000;
             --background: #000000;
             --accent: rgb(0, 0, 0);
             color-scheme: dark;
@@ -157,7 +157,7 @@
             
             // Start upload
             const xhr = new XMLHttpRequest();
-            xhr.open('POST', '/file', true);
+            xhr.open('POST', '/stream-upload', true);
             
             xhr.upload.onprogress = (e) => {
                 if (e.lengthComputable) {

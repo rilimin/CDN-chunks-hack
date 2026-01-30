@@ -7,6 +7,8 @@ import (
 	"net/http"
 
 	"chunks/utils"
+
+	"github.com/gofiber/fiber/v3"
 )
 
 type chunk struct {
@@ -30,7 +32,7 @@ func download(link string) bytes.Buffer {
 	return ret
 }
 
-func DownloadHandler(w http.ResponseWriter, r *http.Request) {
+func DownloadHandler(c fiber.Ctx) error {
 	cfg := utils.ReadCfg()
 	getFileInfo := func() utils.FileInfo {
 		//var fileInfo FileInfo
@@ -39,8 +41,8 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 		resp, err := http.Get(
 			utils.RenewLinks([]string{
 				fmt.Sprintf("https://cdn.discordapp.com/attachments/%s/%s/LOD.LOD",
-					r.PathValue("id1"),
-					r.PathValue("id2"),
+					c.Params("id1"),
+					c.Params("id2"),
 				)})[0])
 
 		utils.Check(err)
@@ -62,11 +64,11 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 	totalChunks := len(newLinks)
 	currentChunk := 0
 
-	w.Header().Set("Content-Disposition", "attachment; filename="+fileInfo.FileName)
-	w.Header().Set("Content-Length", fileInfo.Size)
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
-	w.Header().Set("Expires", "0")
+	c.Set(fiber.HeaderContentDisposition, fmt.Sprintf("attachment; filename=%s", fileInfo.FileName))
+	c.Set(fiber.HeaderContentLength, fileInfo.Size)
+	c.Set(fiber.HeaderContentType, fiber.MIMEOctetStream)
+	c.Set(fiber.HeaderCacheControl, "no-cache, no-store, must-revalidate")
+	c.Set(fiber.HeaderExpires, "0")
 
 	s := utils.NewSemaphore(cfg.MaxRoutine)
 
@@ -101,14 +103,14 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 			chunks := make([]bytes.Buffer, cfg.MaxRoutine)
 			var written uint = 0
 
-			for c := range chunkChan {
-				chunks[c.index] = c.data
+			for chunk := range chunkChan {
+				chunks[chunk.index] = chunk.data
 
 				for written < cfg.MaxRoutine && chunks[written].Bytes() != nil {
-					if _, err := io.Copy(w, utils.XOR2(&chunks[written], byte(0x69))); err != nil {
-						return
+					if _, err := io.Copy(c.Response().BodyWriter(), utils.XOR2(&chunks[written], byte(0x69))); err != nil {
+						return err
 					}
-					if f, ok := w.(http.Flusher); ok {
+					if f, ok := c.Response().BodyWriter().(http.Flusher); ok {
 						f.Flush()
 					}
 					written++
@@ -120,4 +122,5 @@ func DownloadHandler(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	return nil
 }

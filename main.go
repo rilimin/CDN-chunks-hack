@@ -1,38 +1,49 @@
 package main
 
 import (
-	"fmt"
-	"net/http"
-	"text/template"
-
 	"chunks/downloader"
 	"chunks/uploader"
 	"chunks/utils"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
 )
 
 func main() {
 	cfg := utils.ReadCfg()
 
-	http.HandleFunc("/", home)
-	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("./public/static"))))
+	app := fiber.New()
+	app.Server().StreamRequestBody = true
 
-	http.HandleFunc("/download/{id1}/{id2}", downloader.DownloadHandler)
-	http.HandleFunc("/video/{id1}/{id2}", downloader.RangeVideo)
-	http.HandleFunc("/file", uploader.UploadHandler)
+	app.Get("/", home)
+	app.Use("/", static.New("./public/static"))
 
-	fs := http.FileServer(http.Dir("./public/css"))
-	http.Handle("/css/", http.StripPrefix("/css/", fs))
+	app.Get("/download/:id1/:id2", downloader.DownloadHandler)
+	app.Post("/stream-upload", uploader.StreamUploadHandler)
 
-	fmt.Println("Server started on port " + cfg.Port)
+	//http.HandleFunc("/download/{id1}/{id2}", downloader.DownloadHandler)
+	//http.HandleFunc("/video/{id1}/{id2}", downloader.RangeVideo)
+	//http.HandleFunc("/file", uploader.UploadHandler)
+	//http.HandleFunc("/stream-upload", uploader.StreamUploadHandler)
+	//
+	//fs := http.FileServer(http.Dir("./public/css"))
+	//http.Handle("/css/", http.StripPrefix("/css/", fs))
+	//
+	//fmt.Println("Server started on port " + cfg.Port)
+	//
+	//http.ListenAndServe(":"+cfg.Port, nil)
 
-	http.ListenAndServe(":"+cfg.Port, nil)
+	app.Listen(":"+cfg.Port, fiber.ListenConfig{
+		EnablePrefork: true,
+	})
 }
 
-func home(w http.ResponseWriter, r *http.Request) {
-	tmpl := template.Must(template.ParseFiles("public/home.html"))
-	err := tmpl.Execute(w, nil)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+func home(c fiber.Ctx) error {
+	return c.SendFile("public/home.html")
+}
+
+func test(c fiber.Ctx) error {
+	id1 := c.Params("id1")
+	id2 := c.Params("id2")
+	return c.SendString(id1 + " " + id2)
 }

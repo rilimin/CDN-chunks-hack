@@ -14,6 +14,7 @@ type Config struct {
 	Key         byte
 	WebhookPath string
 	UserToken   string
+	Proxy       string
 }
 
 var cfg *Config = nil
